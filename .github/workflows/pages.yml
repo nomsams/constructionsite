@@ -1,0 +1,66 @@
+name: Build and deploy simulator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: constructionsite-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out publication repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Build the static Pages artifact
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { copyFile, mkdir, readFile, readdir, stat } from 'node:fs/promises';
+          const manifest = JSON.parse(await readFile('site/bundle.json', 'utf8'));
+          assert.ok(manifest.iterations >= 600000);
+          for (const name of ['check', 'index.html', 'app.js', 'voyager.html', 'voyager.js', 'assets/ic311.glb', 'assets/voyager/voyager.glb']) {
+            assert.ok(Object.hasOwn(manifest.files, name), `Missing ${name}`);
+          }
+          const names = Object.values(manifest.files).map(({ id }) => {
+            assert.ok(Number.isInteger(id) && id >= 0);
+            return `${id}.bin`;
+          });
+          assert.equal(new Set(names).size, names.length);
+          assert.deepEqual((await readdir('site/sealed')).sort(), [...names].sort());
+          await mkdir('_site/sealed', { recursive: true });
+          for (const name of names) {
+            assert.ok((await stat(`site/sealed/${name}`)).size >= 28);
+            await copyFile(`site/sealed/${name}`, `_site/sealed/${name}`);
+          }
+          for (const name of ['.nojekyll', 'index.html', 'unlock.js', 'play-worker.js', 'bundle.json']) {
+            await copyFile(`site/${name}`, `_site/${name}`);
+          }
+          JS
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

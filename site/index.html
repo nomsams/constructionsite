@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Betongakuten | Field simulator</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;color:#f5f0e2;background:radial-gradient(ellipse at 75% 15%,#334b3c,#161f19 74%);font:16px/1.5 system-ui,sans-serif}
+    main{width:min(100%,440px);padding:clamp(24px,6vw,42px);border:1px solid #607367;border-radius:12px;background:#1a261f;box-shadow:0 12px 50px #0e171180}
+    p{margin:0 0 11px;color:#bccead}
+    h1{font-size:clamp(26px,6vw,43px);line-height:1.04;letter-spacing:-.03em;margin:0 0 25px}
+    label{display:block;font-weight:650;margin-bottom:8px}
+    input,button{width:100%;font:inherit;padding:12px;border-radius:5px}
+    input{border:1px solid #85958a;background:#111b15;color:#fff}
+    button{margin-top:13px;border:0;background:#f2bf75;color:#1c261d;font-weight:725;cursor:pointer}
+    button:disabled{opacity:.63;cursor:progress}
+    output:not(:empty){display:block;margin-top:12px;color:#f6cb90}
+  </style>
+</head>
+<body>
+  <main>
+    <p>Betongakuten</p>
+    <h1>Field simulator</h1>
+    <form id="unlock">
+      <label for="password">Worksite password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <button>Enter simulator</button>
+      <output id="message" for="password" role="status"></output>
+    </form>
+  </main>
+  <script type="module" src="./unlock.js"></script>
+</body>
+</html>
