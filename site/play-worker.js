@@ -2,7 +2,7 @@ const root=new URL(self.registration.scope);
 const local=(name)=>new URL(name,root);
 const playRoot=local('play/');
 const encoder=new TextEncoder();
-let manifest;
+let manifest,manifestUntil=0;
 
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
@@ -22,14 +22,18 @@ function session(mode,action){
 }
 
 function getManifest(){
-  return manifest??=fetch(local('bundle.json'),{cache:'no-cache'}).then(response=>{
+  if(manifest&&Date.now()<manifestUntil)return manifest;
+  manifestUntil=Date.now()+15000;
+  return manifest=fetch(local('bundle.json'),{cache:'no-cache'}).then(response=>{
     if(!response.ok)throw new Error('The simulator bundle is unavailable.');
     return response.json();
   }).catch(error=>{manifest=null;throw error;});
 }
 
-async function decrypt(entry,name,key){
-  const response=await fetch(local(`sealed/${entry.id}.bin`));
+async function decrypt(entry,name,key,version){
+  const url=local(`sealed/${entry.id}.bin`);
+  url.searchParams.set('v',version);
+  const response=await fetch(url);
   if(!response.ok)throw new Error('A simulator file could not be loaded.');
   const payload=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:payload.subarray(0,12),additionalData:encoder.encode(name)},key,payload.subarray(12));
@@ -44,7 +48,7 @@ self.addEventListener('message',event=>{
       const salt=Uint8Array.from(atob(info.salt),char=>char.charCodeAt(0));
       const input=await crypto.subtle.importKey('raw',encoder.encode(event.data.password),'PBKDF2',false,['deriveKey']);
       const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:info.iterations,hash:'SHA-256'},input,{name:'AES-GCM',length:256},false,['decrypt']);
-      await decrypt(info.files.check,'check',key);
+      await decrypt(info.files.check,'check',key,info.salt);
       await session('readwrite',(store,id)=>store.put({key,version:info.salt,expires:Date.now()+8*3600000},id));
       port.postMessage({ok:true});
     }catch(error){
@@ -68,7 +72,7 @@ self.addEventListener('fetch',event=>{
         return Response.redirect(gate,302);
       }
       if(name==='check'||!Object.hasOwn(info.files,name))return new Response('File not found',{status:404});
-      const entry=info.files[name],content=await decrypt(entry,name,active.key);
+      const entry=info.files[name],content=await decrypt(entry,name,active.key,info.salt);
       const headers=new Headers({'Content-Type':entry.type,'Cache-Control':'no-store','Accept-Ranges':'bytes'});
       const range=event.request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
       if(range){
