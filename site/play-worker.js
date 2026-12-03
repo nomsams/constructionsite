@@ -74,13 +74,16 @@ self.addEventListener('fetch',event=>{
       if(name==='check'||!Object.hasOwn(info.files,name))return new Response('File not found',{status:404});
       const entry=info.files[name],content=await decrypt(entry,name,active.key,info.salt);
       const headers=new Headers({'Content-Type':entry.type,'Cache-Control':'no-store','Accept-Ranges':'bytes'});
-      const range=event.request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
-      if(range){
-        const start=Number(range[1]),end=range[2]?Math.min(Number(range[2]),content.byteLength-1):content.byteLength-1;
+      const range=event.request.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/);
+      if(range&&(range[1]||range[2])){
+        const start=range[1]?Number(range[1]):Math.max(0,content.byteLength-Number(range[2]));
+        const end=range[1]&&range[2]?Math.min(Number(range[2]),content.byteLength-1):content.byteLength-1;
         if(start>end)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${content.byteLength}`}});
         headers.set('Content-Range',`bytes ${start}-${end}/${content.byteLength}`);
+        headers.set('Content-Length',String(end-start+1));
         return new Response(content.slice(start,end+1),{status:206,headers});
       }
+      headers.set('Content-Length',String(content.byteLength));
       return new Response(content,{headers});
     }catch{
       return new Response('The simulator file could not be opened. Return to the entrance and unlock it again.',{status:503});
