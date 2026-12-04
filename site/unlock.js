@@ -3,7 +3,8 @@ const message=document.querySelector('#message');
 const button=form.querySelector('button');
 const password=document.querySelector('#password');
 const next=new URLSearchParams(location.search).get('next');
-const destination=new URL(next==='voyager'?'play/voyager.html':'play/index.html',location.href);
+const scene=next==='voyager'?'voyager.html':next==='st5'?'st5.html':'index.html';
+const destination=new URL('play/'+scene,location.href);
 const registrationReady=async()=>{
   if(!navigator.serviceWorker||!window.crypto?.subtle)throw new Error('Open the simulator over HTTPS in a full browser.');
   await navigator.serviceWorker.register('./play-worker.js');

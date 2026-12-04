@@ -63,12 +63,12 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     try{
       let name=decodeURIComponent(url.pathname.slice(playRoot.pathname.length))||'index.html';
-      if(name==='voyager')name='voyager.html';
+      if(name==='voyager'||name==='st5')name+='.html';
       const [info,active]=await Promise.all([getManifest(),session('readonly',(store,id)=>store.get(id))]);
       if(!active?.key||active.version!==info.salt||active.expires<Date.now()){
         if(event.request.mode!=='navigate')return new Response('Locked',{status:401});
         const gate=local('index.html');
-        if(name==='voyager.html')gate.searchParams.set('next','voyager');
+        if(name==='voyager.html'||name==='st5.html')gate.searchParams.set('next',name.slice(0,-5));
         return Response.redirect(gate,302);
       }
       if(name==='check'||!Object.hasOwn(info.files,name))return new Response('File not found',{status:404});
